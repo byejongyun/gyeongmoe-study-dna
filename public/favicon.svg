@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <!-- 크림 화이트 모눈 노트 배경 카드 -->
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#FAF9F5" stroke="#1A1A1A" stroke-width="3.5"/>
+  <!-- 은은한 모눈종이 패턴 -->
+  <path d="M22 5V59M42 5V59M5 22H59M5 42H59" stroke="#E6E4DC" stroke-width="1.5"/>
+  <!-- 45도 기울어진 돋보기 손잡이 -->
+  <path d="M38.5 38.5L51.5 51.5" stroke="#1A1A1A" stroke-width="9.5" stroke-linecap="round"/>
+  <path d="M38.5 38.5L51.5 51.5" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- 코발트 블루 돋보기 프레임 -->
+  <circle cx="28" cy="28" r="16.5" fill="#2563EB" stroke="#1A1A1A" stroke-width="3.5"/>
+  <!-- 형광펜 라임 틴트 렌즈 -->
+  <circle cx="28" cy="28" r="11.5" fill="#D9F99D" stroke="#1A1A1A" stroke-width="2.4"/>
+  <!-- 렌즈 내부 발견 스파크 -->
+  <path d="M28 19.5L30.2 24.8L35.5 27L30.2 29.2L28 34.5L25.8 29.2L20.5 27L25.8 24.8L28 19.5Z" fill="#FEF08A" stroke="#1A1A1A" stroke-width="2" stroke-linejoin="round"/>
+  <!-- 렌즈 하이라이트 점 -->
+  <circle cx="21.5" cy="21.5" r="2" fill="#FFFFFF"/>
+</svg>
