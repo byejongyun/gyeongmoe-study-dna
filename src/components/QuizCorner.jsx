@@ -1,0 +1,628 @@
+import React, { useState } from 'react';
+import {
+  Shuffle,
+  Sparkles,
+  User,
+  Lock,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  RotateCcw,
+  BookOpen,
+  Award,
+  Lightbulb,
+  Send,
+  Layers,
+} from 'lucide-react';
+import { useQuizSession } from '../hooks/useQuizSession';
+import {
+  getQuestionTypeLabel,
+  hasQuestionImage,
+} from '../utils/quizEngine';
+
+const CIRCLE_NUMBERS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
+
+export default function QuizCorner({
+  boothState,
+  progress,
+  onBusyChange,
+  onQuizComplete,
+  onGoToStudy,
+}) {
+  const [imageLoadFailed, setImageLoadFailed] = useState({});
+
+  const quiz = useQuizSession({
+    completedTopicIds: progress.completedTopicIds,
+    lastTopicId: boothState.quiz?.lastTopicId || null,
+    onBusyChange,
+    onQuizComplete,
+  });
+
+  const completedSet = new Set(progress.completedTopicIds);
+
+  const handleShortAnswerSubmit = (e) => {
+    e.preventDefault();
+    quiz.submitCurrentAnswer(quiz.shortAnswerInput);
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-md px-3 py-5">
+      <div className="bg-notebook-grid relative overflow-hidden rounded-[28px] border-2 border-zinc-900 px-4 pb-6 pt-5 shadow-hard">
+        {/* 공통 상단 태그 */}
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-zinc-900 bg-white px-3 py-1 text-[11px] font-bold text-zinc-900 shadow-hard-sm">
+            <Layers className="h-3.5 w-3.5 text-[#2563eb]" />
+            <span>교탐실 모의수업 퀴즈</span>
+          </div>
+          <span className="rounded-lg border-2 border-zinc-900 bg-[#fef08a] px-2.5 py-0.5 text-[11px] font-bold text-zinc-900">
+            오픈 {quiz.activeTopics.length} / {quiz.allTopics.length}주제
+          </span>
+        </div>
+
+        {/* PHASE 1 & 2: 9개 주제 보드 & 감속 랜덤 추첨 */}
+        {(quiz.phase === 'board' || quiz.phase === 'rolling') && (
+          <div className="animate-pop-in">
+            <div className="mb-4 text-center">
+              <p className="text-[11px] font-bold tracking-[0.12em] text-[#2563eb]">
+                MOCK CLASS QUIZ ROULETTE
+              </p>
+              <h1 className="mt-1 inline-block text-xl font-extrabold tracking-tight text-zinc-900">
+                <span className="bg-[linear-gradient(transparent_58%,#fef08a_58%)] px-1.5">
+                  오늘의 모의수업 퀴즈 뽑기
+                </span>
+              </h1>
+              <p className="mt-1.5 text-xs font-normal leading-relaxed text-zinc-600">
+                교탐실 동아리원 9명의 모의수업 주제 중
+                <br />
+                현재 공개된 주제가 랜덤으로 배정됩니다!
+              </p>
+            </div>
+
+            {/* 9개 주제 카드 보드 */}
+            <div className="mb-5 grid grid-cols-3 gap-2">
+              {quiz.allTopics.map((topic, index) => {
+                const isHighlighted = quiz.highlightedSlotIndex === index;
+                const isCompleted = completedSet.has(topic.id);
+                const isActive = topic.isActive;
+
+                let cardStyle =
+                  'border-zinc-300 bg-zinc-50/90 text-zinc-400';
+                if (isActive) {
+                  cardStyle =
+                    'border-zinc-900 bg-white text-zinc-900 shadow-hard-sm';
+                }
+                if (isHighlighted) {
+                  cardStyle =
+                    'z-10 scale-[1.06] border-zinc-900 bg-[#fef08a] text-zinc-900 ring-2 ring-[#2563eb] shadow-hard';
+                }
+
+                return (
+                  <div
+                    key={topic.id}
+                    className={`relative flex min-h-[104px] flex-col justify-between rounded-xl border-2 p-2.5 transition-all duration-100 ${cardStyle}`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`text-[10px] font-bold ${
+                          isActive || isHighlighted
+                            ? 'text-[#2563eb]'
+                            : 'text-zinc-400'
+                        }`}
+                      >
+                        #{String(topic.slotNumber).padStart(2, '0')}
+                      </span>
+                      {isActive ? (
+                        isCompleted ? (
+                          <span className="rounded-full border border-zinc-900 bg-[#d9f99d] px-1.5 py-0.5 text-[9px] font-bold leading-none text-zinc-900">
+                            완료
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-zinc-900 bg-[#eff6ff] px-1.5 py-0.5 text-[9px] font-bold leading-none text-[#2563eb]">
+                            OPEN
+                          </span>
+                        )
+                      ) : (
+                        <Lock className="h-3 w-3 text-zinc-400" />
+                      )}
+                    </div>
+
+                    <div className="my-1">
+                      <p className="line-clamp-2 text-[11px] font-bold leading-snug tracking-tight">
+                        {isActive ? topic.shortTitle : '주제 공개 예정'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1 border-t border-dashed border-current/20 pt-1 text-[10px] font-medium">
+                      <User className="h-2.5 w-2.5 shrink-0" />
+                      <span className="truncate">
+                        {isActive ? `제작 ${topic.creator}` : '준비 중'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 랜덤 추첨 CTA 버튼 */}
+            <button
+              type="button"
+              disabled={quiz.phase === 'rolling'}
+              onClick={quiz.startRandomDraw}
+              className={`flex w-full items-center justify-center gap-2 rounded-full border-2 border-zinc-900 px-5 py-4 text-base font-bold tracking-tight transition-all ${
+                quiz.phase === 'rolling'
+                  ? 'cursor-wait bg-[#fef08a] text-zinc-900'
+                  : 'bg-[#2563eb] text-white shadow-hard hover:bg-[#1d4ed8] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none'
+              }`}
+            >
+              <Shuffle
+                className={`h-5 w-5 ${
+                  quiz.phase === 'rolling' ? 'animate-spin' : ''
+                }`}
+              />
+              <span>
+                {quiz.phase === 'rolling'
+                  ? '랜덤 퀴즈 추첨 중...'
+                  : '랜덤 퀴즈 뽑기'}
+              </span>
+            </button>
+
+            <p className="mt-2.5 text-center text-[11px] font-normal text-zinc-500">
+              추첨은 현재 오픈된 {quiz.activeTopics.length}개 모의수업 중에서 진행되며, 아직 안 푼 주제를 우선 배정해요.
+            </p>
+          </div>
+        )}
+
+        {/* PHASE 3: 추첨 확정 전환 카드 */}
+        {quiz.phase === 'reveal' && quiz.selectedTopic && (
+          <div className="animate-pop-in py-2">
+            <div className="relative rounded-2xl border-2 border-zinc-900 bg-white p-5 text-center shadow-hard">
+              <div className="pointer-events-none absolute -top-2.5 left-1/2 h-4 w-20 -translate-x-1/2 border border-zinc-900/15 bg-[#bef264]/80" />
+
+              <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border-2 border-zinc-900 bg-[#fef08a] px-3 py-1 text-xs font-bold text-zinc-900">
+                <Sparkles className="h-3.5 w-3.5 text-[#2563eb]" />
+                <span>추첨 완료!</span>
+              </div>
+
+              <p className="text-xs font-semibold text-[#2563eb]">
+                {quiz.selectedTopic.subjectTag} · 총{' '}
+                {quiz.selectedTopic.questions.length}문항
+              </p>
+
+              <h2 className="mt-1.5 text-xl font-extrabold leading-snug tracking-tight text-zinc-900">
+                {quiz.selectedTopic.title}
+              </h2>
+
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border-2 border-zinc-900 bg-[#f8fafc] px-3.5 py-1 text-xs font-semibold text-zinc-900">
+                <User className="h-3.5 w-3.5 text-[#2563eb]" />
+                <span>제작자: {quiz.selectedTopic.creator}</span>
+              </div>
+
+              <p className="mt-4 rounded-xl border border-zinc-200 bg-[#fffefb] p-3 text-xs font-normal leading-relaxed text-zinc-600">
+                {quiz.selectedTopic.summary}
+              </p>
+
+              <div className="mt-5 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={quiz.beginQuizPlay}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-zinc-900 bg-[#2563eb] px-5 py-3.5 text-sm font-bold text-white shadow-hard-sm transition active:translate-y-0.5 active:shadow-none"
+                >
+                  <span>퀴즈 풀이 시작하기</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={quiz.returnToBoard}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border-2 border-zinc-900 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  <span>보드로 돌아가 다시 뽑기</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* PHASE 4: 퀴즈 풀이 화면 */}
+        {quiz.phase === 'playing' &&
+          quiz.selectedTopic &&
+          quiz.currentQuestion && (
+            <div className="animate-pop-in">
+              {/* 상단 주제·제작자·진행률 헤더 */}
+              <div className="mb-4 rounded-2xl border-2 border-zinc-900 bg-white p-3.5 shadow-hard-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold tracking-tight text-zinc-900">
+                      {quiz.selectedTopic.title}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-zinc-600">
+                      <User className="h-3 w-3 text-[#2563eb]" />
+                      <span>제작자: {quiz.selectedTopic.creator}</span>
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-lg border-2 border-zinc-900 bg-[#d9f99d] px-2.5 py-0.5 text-xs font-bold text-zinc-900">
+                    {quiz.currentQuestionIndex + 1} / {quiz.totalQuestions}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full border border-zinc-900 bg-zinc-100">
+                  <div
+                    className="h-full rounded-full bg-[#2563eb] transition-all duration-300"
+                    style={{ width: `${Math.max(8, quiz.progressPercent)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* 문항 카드 */}
+              <div className="rounded-2xl border-2 border-zinc-900 bg-white p-4 shadow-hard">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="rounded-full border border-zinc-900 bg-[#eff6ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#2563eb]">
+                    Q{quiz.currentQuestionIndex + 1} ·{' '}
+                    {getQuestionTypeLabel(quiz.currentQuestion)}
+                  </span>
+                </div>
+
+                <h2 className="whitespace-pre-line text-[15px] font-bold leading-relaxed tracking-tight text-zinc-900">
+                  {quiz.currentQuestion.question}
+                </h2>
+
+                {/* 제시 사례 박스 */}
+                {quiz.currentQuestion.caseText && (
+                  <div className="mt-3 rounded-xl border-2 border-dashed border-zinc-400 bg-[#f8fafc] p-3 text-xs font-normal leading-relaxed text-zinc-700">
+                    <span className="mb-1 inline-block rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      제시 사례
+                    </span>
+                    <p className="mt-1">{quiz.currentQuestion.caseText}</p>
+                  </div>
+                )}
+
+                {/* 이미지 영역 (경로가 있을 때만 표시) */}
+                {hasQuestionImage(quiz.currentQuestion) &&
+                  !imageLoadFailed[quiz.currentQuestion.id] && (
+                    <div className="mt-3 overflow-hidden rounded-xl border-2 border-zinc-900 bg-zinc-50">
+                      <img
+                        src={quiz.currentQuestion.imageUrl}
+                        alt={
+                          quiz.currentQuestion.imageAlt ||
+                          `${quiz.selectedTopic.title} 문항 ${quiz.currentQuestionIndex + 1} 참고 이미지`
+                        }
+                        className="max-h-60 w-full object-contain"
+                        loading="lazy"
+                        onError={() =>
+                          setImageLoadFailed((prev) => ({
+                            ...prev,
+                            [quiz.currentQuestion.id]: true,
+                          }))
+                        }
+                      />
+                    </div>
+                  )}
+
+                {/* O / X 선택형 */}
+                {quiz.currentQuestion.type === 'ox' && (
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    {['O', 'X'].map((choice) => {
+                      const answered = Boolean(quiz.currentFeedback);
+                      const isCorrectChoice =
+                        quiz.currentQuestion.correctAnswer === choice;
+                      const isPicked =
+                        quiz.currentFeedback?.selectedRaw === choice;
+
+                      let btnStyle =
+                        'border-zinc-900 bg-white text-zinc-900 shadow-hard-sm hover:bg-[#eff6ff]';
+                      if (answered) {
+                        if (isCorrectChoice) {
+                          btnStyle =
+                            'border-zinc-900 bg-[#d9f99d] text-zinc-900';
+                        } else if (isPicked) {
+                          btnStyle =
+                            'border-zinc-900 bg-rose-100 text-rose-800';
+                        } else {
+                          btnStyle =
+                            'border-zinc-200 bg-zinc-50 text-zinc-400';
+                        }
+                      }
+
+                      return (
+                        <button
+                          key={choice}
+                          type="button"
+                          disabled={answered}
+                          onClick={() => quiz.submitCurrentAnswer(choice)}
+                          className={`flex flex-col items-center justify-center rounded-2xl border-2 py-6 transition-all active:translate-y-0.5 ${btnStyle}`}
+                        >
+                          <span className="text-4xl font-extrabold leading-none">
+                            {choice}
+                          </span>
+                          <span className="mt-1.5 text-xs font-semibold">
+                            {choice === 'O' ? '맞다' : '아니다'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 가변 N지선다 객관식 */}
+                {quiz.currentQuestion.type === 'choice' &&
+                  Array.isArray(quiz.currentQuestion.options) && (
+                    <div
+                      className={`mt-4 ${
+                        quiz.currentQuestion.options.length === 2
+                          ? 'grid grid-cols-2 gap-2.5'
+                          : 'space-y-2.5'
+                      }`}
+                    >
+                      {quiz.currentQuestion.options.map((optionText, idx) => {
+                        const answered = Boolean(quiz.currentFeedback);
+                        const isCorrectOption =
+                          quiz.currentQuestion.correctIndex === idx;
+                        const isPicked =
+                          quiz.currentFeedback?.selectedRaw === idx;
+                        const isBinary =
+                          quiz.currentQuestion.options.length === 2;
+
+                        let btnStyle =
+                          'border-zinc-900 bg-white text-zinc-900 shadow-hard-sm hover:bg-[#eff6ff]';
+                        if (answered) {
+                          if (isCorrectOption) {
+                            btnStyle =
+                              'border-zinc-900 bg-[#d9f99d] text-zinc-900';
+                          } else if (isPicked) {
+                            btnStyle =
+                              'border-zinc-900 bg-rose-100 text-rose-800';
+                          } else {
+                            btnStyle =
+                              'border-zinc-200 bg-zinc-50 text-zinc-400';
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={answered}
+                            onClick={() => quiz.submitCurrentAnswer(idx)}
+                            className={`flex w-full items-start gap-2 rounded-xl border-2 p-3 text-left text-[13px] font-medium leading-relaxed transition-all active:translate-y-0.5 ${
+                              isBinary
+                                ? 'flex-col items-center justify-center py-5 text-center text-sm font-bold'
+                                : ''
+                            } ${btnStyle}`}
+                          >
+                            {!isBinary && (
+                              <span className="shrink-0 font-bold text-[#2563eb]">
+                                {CIRCLE_NUMBERS[idx] || `${idx + 1}.`}
+                              </span>
+                            )}
+                            <span className="flex-1">{optionText}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                {/* 단답형 및 짧은 서술형 */}
+                {quiz.currentQuestion.type === 'short_answer' && (
+                  <form
+                    onSubmit={handleShortAnswerSubmit}
+                    className="mt-4 space-y-2.5"
+                  >
+                    <input
+                      type="text"
+                      enterKeyHint="done"
+                      disabled={Boolean(quiz.currentFeedback)}
+                      value={quiz.shortAnswerInput}
+                      onChange={(e) => quiz.setShortAnswerInput(e.target.value)}
+                      placeholder={
+                        quiz.currentQuestion.placeholder ||
+                        '정답을 입력해 주세요 (띄어쓰기 무관)'
+                      }
+                      className="w-full rounded-xl border-2 border-zinc-900 bg-[#fffefb] px-3.5 py-3 text-sm font-medium text-zinc-900 placeholder:font-normal placeholder:text-zinc-400 focus:border-[#2563eb] focus:outline-none disabled:bg-zinc-100"
+                    />
+                    {!quiz.currentFeedback && (
+                      <button
+                        type="submit"
+                        disabled={!quiz.shortAnswerInput.trim()}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-zinc-900 bg-[#2563eb] px-4 py-3 text-sm font-bold text-white shadow-hard-sm transition disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:shadow-none"
+                      >
+                        <Send className="h-4 w-4" />
+                        <span>정답 확인하기</span>
+                      </button>
+                    )}
+                    <p className="text-[11px] font-normal text-zinc-500">
+                      띄어쓰기나 앞뒤 공백은 달라도 정답으로 인정돼요.
+                    </p>
+                  </form>
+                )}
+              </div>
+
+              {/* 즉시 채점 및 교육학적 해설 박스 */}
+              {quiz.currentFeedback && (
+                <div className="animate-pop-in relative mt-4 rounded-2xl border-2 border-zinc-900 bg-[#fef9c3] p-4 shadow-hard-sm">
+                  <div className="pointer-events-none absolute -top-2 right-6 h-3.5 w-14 border border-zinc-900/15 bg-[#d8b4fe]/75" />
+
+                  <div className="mb-2 flex items-center gap-2">
+                    {quiz.currentFeedback.isCorrect ? (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                    ) : (
+                      <XCircle className="h-5 w-5 shrink-0 text-rose-500" />
+                    )}
+                    <span className="text-sm font-bold text-zinc-900">
+                      {quiz.currentFeedback.isCorrect
+                        ? '정답이에요! 아주 정확합니다.'
+                        : '아쉬워요! 핵심 개념을 함께 확인해 봐요.'}
+                    </span>
+                  </div>
+
+                  {!quiz.currentFeedback.isCorrect && (
+                    <p className="mb-2 rounded-lg border border-zinc-900/20 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800">
+                      정답:{' '}
+                      <span className="font-bold text-[#2563eb]">
+                        {quiz.currentFeedback.correctDisplay}
+                      </span>
+                    </p>
+                  )}
+
+                  {quiz.currentFeedback.explanation && (
+                    <div className="flex items-start gap-1.5 text-xs font-normal leading-relaxed text-zinc-800">
+                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                      <p>{quiz.currentFeedback.explanation}</p>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={quiz.goToNextQuestion}
+                    className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full border-2 border-zinc-900 bg-zinc-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-zinc-800 active:translate-y-0.5"
+                  >
+                    <span>
+                      {quiz.currentQuestionIndex >= quiz.totalQuestions - 1
+                        ? '최종 결과 확인하기'
+                        : '다음 문항으로'}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+        {/* PHASE 5: 최종 결과 화면 */}
+        {quiz.phase === 'result' &&
+          quiz.selectedTopic &&
+          quiz.resultSummary && (
+            <div className="animate-pop-in space-y-4">
+              <div className="rounded-2xl border-2 border-zinc-900 bg-[#fef08a] p-5 text-center shadow-hard">
+                <span className="inline-block rounded-full border-2 border-zinc-900 bg-white px-3 py-0.5 text-[11px] font-bold text-zinc-900">
+                  {quiz.resultSummary.badgeLabel}
+                </span>
+
+                <h2 className="mt-2.5 text-lg font-extrabold tracking-tight text-zinc-900">
+                  {quiz.selectedTopic.title}
+                </h2>
+                <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-zinc-700">
+                  <User className="h-3.5 w-3.5 text-[#2563eb]" />
+                  <span>제작자: {quiz.selectedTopic.creator}</span>
+                </p>
+
+                <div className="my-4 inline-flex items-baseline gap-1.5 rounded-2xl border-2 border-zinc-900 bg-white px-6 py-3 shadow-hard-sm">
+                  <span className="text-3xl font-extrabold text-[#2563eb]">
+                    {quiz.resultSummary.score}
+                  </span>
+                  <span className="text-base font-bold text-zinc-500">
+                    / {quiz.resultSummary.totalQuestions}
+                  </span>
+                  <span className="ml-2 rounded-full bg-[#d9f99d] px-2 py-0.5 text-xs font-bold text-zinc-900">
+                    {quiz.resultSummary.accuracy}%
+                  </span>
+                </div>
+
+                <p className="text-sm font-bold text-zinc-900">
+                  {quiz.resultSummary.headline}
+                </p>
+                <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-700">
+                  {quiz.resultSummary.encouragement}
+                </p>
+              </div>
+
+              {progress.allCompleted && (
+                <div className="rounded-2xl border-2 border-zinc-900 bg-[#d9f99d] p-4 shadow-hard-sm">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-zinc-900 bg-white">
+                      <Award className="h-5 w-5 text-[#2563eb]" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-zinc-900">
+                        학습법 찾기 + 모의수업 퀴즈 모두 완료!
+                      </p>
+                      <p className="text-[11px] font-medium text-zinc-700">
+                        부스 스태프에게 이 화면을 보여 주시면 리워드를 안내해 드려요.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={onGoToStudy}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-zinc-900 bg-[#2563eb] px-5 py-3.5 text-sm font-bold text-white shadow-hard-sm transition hover:bg-[#1d4ed8] active:translate-y-0.5 active:shadow-none"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span>
+                    {progress.studyCompleted
+                      ? '나만의 학습법 찾기 다시 보러 가기'
+                      : '나만의 학습법 찾기 체험하러 가기'}
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={quiz.returnToBoard}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-zinc-900 bg-white px-3 py-2.5 text-xs font-bold text-zinc-900 shadow-hard-sm transition active:translate-y-0.5"
+                  >
+                    <Shuffle className="h-3.5 w-3.5 text-[#2563eb]" />
+                    <span>다른 퀴즈 뽑기</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={quiz.retryCurrentTopic}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-zinc-900 bg-white px-3 py-2.5 text-xs font-bold text-zinc-900 shadow-hard-sm transition active:translate-y-0.5"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-zinc-700" />
+                    <span>이 주제 다시 풀기</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border-2 border-zinc-900 bg-white p-4 shadow-hard-sm">
+                <h3 className="mb-3 flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+                  <Lightbulb className="h-4 w-4 text-amber-500" />
+                  <span>모의수업 핵심 해설 다시 보기</span>
+                </h3>
+                <div className="space-y-2.5">
+                  {quiz.gradedEntries.map((item) => (
+                    <div
+                      key={item.questionId}
+                      className="rounded-xl border border-zinc-200 bg-[#fffefb] p-3 text-xs"
+                    >
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="font-bold text-zinc-900">
+                          문항 {item.questionNumber}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            item.isCorrect
+                              ? 'bg-[#d9f99d] text-zinc-900'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          {item.isCorrect ? '정답' : '오답'}
+                        </span>
+                      </div>
+                      <p className="font-semibold text-zinc-700">
+                        정답: {item.correctDisplay}
+                        {!item.isCorrect && (
+                          <span className="ml-1.5 font-normal text-zinc-500">
+                            (내 답: {item.userDisplay})
+                          </span>
+                        )}
+                      </p>
+                      {item.explanation && (
+                        <p className="mt-1 font-normal leading-relaxed text-zinc-600">
+                          {item.explanation}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+      </div>
+    </div>
+  );
+}
