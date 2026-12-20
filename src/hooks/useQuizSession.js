@@ -1,13 +1,3 @@
-/**
- * ============================================================================
- * 2026 경뫼제 × 교육탐구실천 | 모의수업 퀴즈 세션 제어 훅
- * ============================================================================
- * 단계 흐름:
- * 'board' (9개 주제 보드) -> 'rolling' (감속 추첨) -> 'reveal' (당첨 전환 카드)
- * -> 'playing' (문항 풀이 + 즉시 채점/해설) -> 'result' (최종 결과 및 해설 요약)
- * ============================================================================
- */
-
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { QUIZ_TOPICS, getActiveQuizTopics } from '../data/quizTopics';
 import {
@@ -33,15 +23,14 @@ export function useQuizSession({
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [shortAnswerInput, setShortAnswerInput] = useState('');
+  const [selectedMultiIndices, setSelectedMultiIndices] = useState([]);
   const [currentFeedback, setCurrentFeedback] = useState(null);
   const [gradedEntries, setGradedEntries] = useState([]);
-  const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'saving' | 'synced' | 'offline'
+  const [syncStatus, setSyncStatus] = useState('idle');
 
   const timersRef = useRef([]);
-
   const activeTopics = useMemo(() => getActiveQuizTopics(), []);
 
-  // 실행 중인 모든 추첨 타이머 안전 정리
   const clearAllTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
     timersRef.current = [];
@@ -51,7 +40,6 @@ export function useQuizSession({
     return () => clearAllTimers();
   }, [clearAllTimers]);
 
-  // 상위 내비게이션에 '진행 중(이탈 경고 필요)' 상태 전달
   useEffect(() => {
     if (typeof onBusyChange === 'function') {
       const busy = phase === 'rolling' || phase === 'playing';
@@ -79,7 +67,6 @@ export function useQuizSession({
     return summarizeQuizResult(selectedTopic, gradedEntries);
   }, [phase, selectedTopic, gradedEntries]);
 
-  // 9개 보드에서 감속 랜덤 추첨 시작
   const startRandomDraw = useCallback(() => {
     if (phase === 'rolling') return;
 
@@ -94,6 +81,7 @@ export function useQuizSession({
     setSelectedTopic(null);
     setCurrentQuestionIndex(0);
     setShortAnswerInput('');
+    setSelectedMultiIndices([]);
     setCurrentFeedback(null);
     setGradedEntries([]);
     setSyncStatus('idle');
@@ -106,7 +94,6 @@ export function useQuizSession({
         setHighlightedSlotIndex(step.slotIndex);
 
         if (step.isFinal) {
-          // 최종 카드에 잠시 머물며 당첨감을 강조한 뒤 전환 카드로 이동
           const revealTimer = setTimeout(() => {
             setSelectedTopic(pickedTopic);
             setPhase('reveal');
@@ -120,11 +107,11 @@ export function useQuizSession({
     });
   }, [phase, completedTopicIds, lastTopicId, selectedTopic, clearAllTimers]);
 
-  // 당첨 전환 카드에서 실제 퀴즈 풀이 시작
   const beginQuizPlay = useCallback(() => {
     if (!selectedTopic) return;
     setCurrentQuestionIndex(0);
     setShortAnswerInput('');
+    setSelectedMultiIndices([]);
     setCurrentFeedback(null);
     setGradedEntries([]);
     setPhase('playing');
@@ -133,12 +120,33 @@ export function useQuizSession({
     }
   }, [selectedTopic]);
 
-  // 문항 답안 제출 및 즉시 채점·교육적 피드백 표시
+  const toggleMultiChoiceOption = useCallback(
+    (optionIndex) => {
+      if (phase !== 'playing' || !currentQuestion || currentFeedback) return;
+      if (currentQuestion.type !== 'multi_choice') return;
+
+      const maxCount =
+        currentQuestion.requiredCount ||
+        currentQuestion.correctIndices?.length ||
+        2;
+
+      setSelectedMultiIndices((prev) => {
+        if (prev.includes(optionIndex)) {
+          return prev.filter((i) => i !== optionIndex);
+        }
+        if (prev.length >= maxCount) {
+          return prev;
+        }
+        return [...prev, optionIndex].sort((a, b) => a - b);
+      });
+    },
+    [phase, currentQuestion, currentFeedback]
+  );
+
   const submitCurrentAnswer = useCallback(
     (answerValue) => {
       if (phase !== 'playing' || !currentQuestion || currentFeedback) return;
 
-      // 단답형은 빈 입력 제출 방지
       if (currentQuestion.type === 'short_answer') {
         const text =
           typeof answerValue === 'string' ? answerValue : shortAnswerInput;
@@ -149,6 +157,30 @@ export function useQuizSession({
           questionNumber: currentQuestionIndex + 1,
           questionText: currentQuestion.question,
           type: currentQuestion.type,
+          ...graded,
+        };
+        setCurrentFeedback(entry);
+        setGradedEntries((prev) => [...prev, entry]);
+        return;
+      }
+
+      if (currentQuestion.type === 'multi_choice') {
+        const picked = Array.isArray(answerValue)
+          ? answerValue
+          : selectedMultiIndices;
+        const requiredCount =
+          currentQuestion.requiredCount ||
+          currentQuestion.correctIndices?.length ||
+          2;
+        if (picked.length !== requiredCount) return;
+
+        const graded = gradeQuestion(currentQuestion, picked);
+        const entry = {
+          questionId: currentQuestion.id,
+          questionNumber: currentQuestionIndex + 1,
+          questionText: currentQuestion.question,
+          type: currentQuestion.type,
+          selectedRaw: picked,
           ...graded,
         };
         setCurrentFeedback(entry);
@@ -168,10 +200,16 @@ export function useQuizSession({
       setCurrentFeedback(entry);
       setGradedEntries((prev) => [...prev, entry]);
     },
-    [phase, currentQuestion, currentFeedback, shortAnswerInput, currentQuestionIndex]
+    [
+      phase,
+      currentQuestion,
+      currentFeedback,
+      shortAnswerInput,
+      selectedMultiIndices,
+      currentQuestionIndex,
+    ]
   );
 
-  // 다음 문항으로 이동하거나 마지막 문항이면 결과 확정 + 로컬/서버 기록 저장
   const goToNextQuestion = useCallback(async () => {
     if (!selectedTopic || !currentFeedback) return;
 
@@ -179,6 +217,7 @@ export function useQuizSession({
     if (!isLastQuestion) {
       setCurrentQuestionIndex((idx) => idx + 1);
       setShortAnswerInput('');
+      setSelectedMultiIndices([]);
       setCurrentFeedback(null);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -186,7 +225,6 @@ export function useQuizSession({
       return;
     }
 
-    // 최종 문항 완료 -> 결과 화면 전환 및 저장 처리
     const finalEntries = gradedEntries;
     const finalScore = finalEntries.filter((e) => e.isCorrect).length;
     const answersSummary = finalEntries.map((e) => ({
@@ -214,7 +252,6 @@ export function useQuizSession({
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Supabase 익명 통계 비동기 저장 (실패해도 결과 화면 차단 안 함)
     const { synced } = await submitQuizResultToServer({
       topicId: selectedTopic.id,
       topicTitle: selectedTopic.title,
@@ -233,13 +270,13 @@ export function useQuizSession({
     onQuizComplete,
   ]);
 
-  // 9개 주제 보드로 돌아가기 (다른 퀴즈 뽑기)
   const returnToBoard = useCallback(() => {
     clearAllTimers();
     setPhase('board');
     setHighlightedSlotIndex(null);
     setCurrentQuestionIndex(0);
     setShortAnswerInput('');
+    setSelectedMultiIndices([]);
     setCurrentFeedback(null);
     setGradedEntries([]);
     setSyncStatus('idle');
@@ -248,11 +285,11 @@ export function useQuizSession({
     }
   }, [clearAllTimers]);
 
-  // 방금 푼 주제 바로 다시 도전하기
   const retryCurrentTopic = useCallback(() => {
     if (!selectedTopic) return;
     setCurrentQuestionIndex(0);
     setShortAnswerInput('');
+    setSelectedMultiIndices([]);
     setCurrentFeedback(null);
     setGradedEntries([]);
     setSyncStatus('idle');
@@ -274,6 +311,8 @@ export function useQuizSession({
     progressPercent,
     shortAnswerInput,
     setShortAnswerInput,
+    selectedMultiIndices,
+    toggleMultiChoiceOption,
     currentFeedback,
     gradedEntries,
     resultSummary,

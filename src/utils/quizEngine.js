@@ -2,8 +2,8 @@
  * ============================================================================
  * 2026 경뫼제 × 교육탐구실천 | 모의수업 퀴즈 핵심 엔진
  * ============================================================================
- * - 9개 주제 보드 감속 랜덤 추첨 시퀀스 (최종 당첨은 활성 주제만 선정)
- * - O/X, 가변 N지선다(2~5지선다+), 단답·서술형(띄어쓰기 무시·복수 정답) 채점
+ * - 8개 주제 보드 감속 랜덤 추첨 시퀀스 (최종 당첨은 활성 주제만 선정)
+ * - O/X, 가변 N지선다, 복수 선택(multi_choice), 단답·서술형(띄어쓰기 무시·소수점 보존) 채점
  * - 이미지 포함 문항 조건부 판별 및 교육학적 피드백 생성
  * ============================================================================
  */
@@ -12,8 +12,8 @@ import { QUIZ_TOPICS, getActiveQuizTopics } from '../data/quizTopics';
 
 /**
  * 단답형·짧은 서술형 정규화:
- * 앞뒤 공백 및 모든 내부 띄어쓰기 제거, 영문 소문자화, 일반 구두점 제거
- * 예) '상징적 상호 작용론' / '상징적 상호작용론' / '상징적상호작용론' -> '상징적상호작용론'
+ * 앞뒤 공백 및 모든 내부 띄어쓰기 제거, 영문 소문자화, 일반 기호 제거
+ * - 숫자 사이 소수점(예: 5.6)은 보존하고 문장 끝 마침표만 제거
  */
 export function normalizeAnswerText(value) {
   if (typeof value !== 'string') return '';
@@ -48,6 +48,10 @@ export function getQuestionTypeLabel(question) {
       const count = Array.isArray(question.options) ? question.options.length : 0;
       return count > 0 ? `${count}지선다` : '객관식';
     }
+    case 'multi_choice': {
+      const req = question.requiredCount || question.correctIndices?.length || 2;
+      return `복수 선택 (${req}개)`;
+    }
     case 'short_answer':
       return '단답형';
     default:
@@ -56,11 +60,7 @@ export function getQuestionTypeLabel(question) {
 }
 
 /**
- * 문항별 사용자 응답을 채점하고 교육적 피드백 메타데이터를 반환
- * - userAnswer 규격:
- *   - ox           : 'O' 또는 'X'
- *   - choice       : 선택한 보기 인덱스 (0부터 시작하는 정수)
- *   - short_answer : 사용자가 입력한 문자열
+ * 문항별 사용자 응답 채점 및 교육적 피드백 메타데이터 반환
  */
 export function gradeQuestion(question, userAnswer) {
   if (!question) {
@@ -89,7 +89,7 @@ export function gradeQuestion(question, userAnswer) {
     };
   }
 
-  // 2) 가변 N지선다 객관식 (2지선다, 3지선다, 4지선다, 5지선다 등 모두 지원)
+  // 2) 가변 N지선다 객관식
   if (question.type === 'choice') {
     const options = Array.isArray(question.options) ? question.options : [];
     const selectedIdx =
@@ -116,6 +116,39 @@ export function gradeQuestion(question, userAnswer) {
     };
   }
 
+  // 2-1) 복수 선택 객관식 (예: 정답 2개 모두 고르기)
+  if (question.type === 'multi_choice') {
+    const options = Array.isArray(question.options) ? question.options : [];
+    const correctIndices = Array.isArray(question.correctIndices)
+      ? [...new Set(question.correctIndices)].sort((a, b) => a - b)
+      : [];
+    const selectedIndices = Array.isArray(userAnswer)
+      ? [...new Set(userAnswer.filter((n) => Number.isInteger(n)))].sort(
+          (a, b) => a - b
+        )
+      : [];
+
+    const isCorrect =
+      selectedIndices.length === correctIndices.length &&
+      selectedIndices.every((val, idx) => val === correctIndices[idx]);
+
+    const formatIndices = (indices) => {
+      if (indices.length === 0) return '미응답';
+      return indices
+        .map((i) =>
+          options[i] !== undefined ? `${i + 1}번(${options[i]})` : `${i + 1}번`
+        )
+        .join(', ');
+    };
+
+    return {
+      isCorrect,
+      correctDisplay: formatIndices(correctIndices),
+      userDisplay: formatIndices(selectedIndices),
+      explanation: question.explanation || '',
+    };
+  }
+
   // 3) 단답형 및 짧은 서술형
   if (question.type === 'short_answer') {
     const rawInput = typeof userAnswer === 'string' ? userAnswer.trim() : '';
@@ -133,12 +166,10 @@ export function gradeQuestion(question, userAnswer) {
 
     let isCorrect = false;
     if (normalizedUser.length > 0) {
-      // 기본: 복수 인정 정답 목록과 띄어쓰기 무시 비교
       isCorrect = acceptedList.some(
         (candidate) => normalizeAnswerText(candidate) === normalizedUser
       );
 
-      // 확장: 추후 짧은 서술형 문항에서 requiredKeywords 배열을 지정한 경우 키워드 모두 포함 시 정답 인정
       if (
         !isCorrect &&
         Array.isArray(question.requiredKeywords) &&
@@ -168,9 +199,7 @@ export function gradeQuestion(question, userAnswer) {
 }
 
 /**
- * 활성화된 주제 중에서만 최종 당첨 주제를 선정 (추첨 안전장치)
- * 1순위: 현재 기기에서 아직 완료하지 않은 활성 주제
- * 2순위: 모든 활성 주제를 이미 완료했다면 직전에 푼 주제를 가급적 제외한 활성 주제
+ * 활성화된 주제 중에서만 최종 당첨 주제 선정 (미참여 활성 주제 우선)
  */
 export function pickRandomActiveTopic({
   completedTopicIds = [],
@@ -199,14 +228,12 @@ export function pickRandomActiveTopic({
 }
 
 /**
- * 9개 주제 보드 전체를 빠르게 순회하다가 서서히 감속하며
- * 최종 당첨 주제 인덱스에 정확히 정지하는 애니메이션 스텝 배열 생성
+ * 보드 전체를 빠르게 순회하다 서서히 감속하며 최종 당첨 주제에 정지하는 시퀀스 생성
  */
 export function buildRouletteSequence(targetTopicId, totalSlots = QUIZ_TOPICS.length) {
   const targetIndex = QUIZ_TOPICS.findIndex((t) => t.id === targetTopicId);
   if (targetIndex < 0 || totalSlots <= 0) return [];
 
-  // 최소 2바퀴 이상 순회한 뒤 목표 카드에 안착하도록 총 스텝 계산
   const startOffset = Math.floor(Math.random() * totalSlots);
   const fullLaps = 2;
   const distanceToTarget =
@@ -217,8 +244,6 @@ export function buildRouletteSequence(targetTopicId, totalSlots = QUIZ_TOPICS.le
   for (let i = 0; i < totalSteps; i += 1) {
     const slotIndex = (startOffset + i) % totalSlots;
     const progress = totalSteps > 1 ? i / (totalSteps - 1) : 1;
-
-    // Ease-out 감속 곡선: 초반 55ms -> 후반 360ms까지 경쾌하게 감속
     const delayMs = Math.round(55 + Math.pow(progress, 2.7) * 305);
 
     steps.push({

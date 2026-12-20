@@ -23,6 +23,23 @@ import {
 
 const CIRCLE_NUMBERS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
 
+function renderHighlightedParagraph(text, highlightMarkers = false) {
+  if (!highlightMarkers || typeof text !== 'string') return text;
+  const parts = text.split(/([①②③④⑤])/g);
+  return parts.map((part, i) =>
+    ['①', '②', '③', '④', '⑤'].includes(part) ? (
+      <span
+        key={i}
+        className="mx-0.5 inline-flex items-center rounded bg-[#2563eb] px-1 py-0.5 text-[11px] font-bold leading-none text-white"
+      >
+        {part}
+      </span>
+    ) : (
+      <React.Fragment key={i}>{part}</React.Fragment>
+    )
+  );
+}
+
 export default function QuizCorner({
   boothState,
   progress,
@@ -49,7 +66,7 @@ export default function QuizCorner({
   return (
     <div className="mx-auto w-full max-w-md px-3 py-5">
       <div className="bg-notebook-grid shadow-notebook-frame relative overflow-hidden rounded-[28px] border-[1.5px] border-zinc-900 px-5 pb-7 pt-5">
-        {/* 공통 상단 태그 (학습법 찾기 탭과 동일한 굵기·기울기) */}
+        {/* 공통 상단 태그 */}
         <div className="mb-6 flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-zinc-900 bg-white px-3.5 py-1.5 text-xs font-bold tracking-tight text-zinc-900 shadow-hard-sm">
             <Layers className="h-3.5 w-3.5 text-[#2563eb]" />
@@ -297,7 +314,7 @@ export default function QuizCorner({
                   {quiz.currentQuestion.question}
                 </h2>
 
-                {/* 제시 사례 박스 */}
+                {/* 제시 사례 박스 (caseText가 있을 때만 표시) */}
                 {quiz.currentQuestion.caseText && (
                   <div className="mt-3 rounded-xl border border-dashed border-zinc-400 bg-[#f8fafc] p-3 text-xs font-normal leading-relaxed text-zinc-700">
                     <span className="mb-1 inline-block rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -306,6 +323,47 @@ export default function QuizCorner({
                     <p className="mt-1">{quiz.currentQuestion.caseText}</p>
                   </div>
                 )}
+
+                {/* 비교 지문 박스 (caseSections가 있을 때만 표시 — 예: 원본 글 vs AI 요약본) */}
+                {Array.isArray(quiz.currentQuestion.caseSections) &&
+                  quiz.currentQuestion.caseSections.length > 0 && (
+                    <div className="mt-3.5 space-y-3">
+                      {quiz.currentQuestion.caseSections.map((section, sIdx) => {
+                        const isHighlight = section.tone === 'highlight';
+                        return (
+                          <div
+                            key={sIdx}
+                            className={`rounded-xl border-[1.5px] p-3.5 text-[12.5px] font-normal leading-[1.75] text-zinc-800 ${
+                              isHighlight
+                                ? 'border-[#2563eb]/60 bg-[#eff6ff]/70'
+                                : 'border-zinc-300 bg-[#f8fafc]'
+                            }`}
+                          >
+                            <span
+                              className={`mb-2 inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                isHighlight
+                                  ? 'bg-[#2563eb] text-white'
+                                  : 'bg-zinc-900 text-white'
+                              }`}
+                            >
+                              {section.label}
+                            </span>
+                            <div className="space-y-2">
+                              {Array.isArray(section.paragraphs) &&
+                                section.paragraphs.map((para, pIdx) => (
+                                  <p key={pIdx}>
+                                    {renderHighlightedParagraph(
+                                      para,
+                                      isHighlight
+                                    )}
+                                  </p>
+                                ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
                 {/* 이미지 영역 (경로가 있을 때만 표시) */}
                 {hasQuestionImage(quiz.currentQuestion) &&
@@ -432,6 +490,95 @@ export default function QuizCorner({
                     </div>
                   )}
 
+                {/* 복수 선택 객관식 (예: 정답 2개 선택 후 제출) */}
+                {quiz.currentQuestion.type === 'multi_choice' &&
+                  Array.isArray(quiz.currentQuestion.options) &&
+                  (() => {
+                    const requiredCount =
+                      quiz.currentQuestion.requiredCount ||
+                      quiz.currentQuestion.correctIndices?.length ||
+                      2;
+                    const answered = Boolean(quiz.currentFeedback);
+                    const pickedList = answered
+                      ? quiz.currentFeedback?.selectedRaw || []
+                      : quiz.selectedMultiIndices;
+                    const correctSet = new Set(
+                      quiz.currentQuestion.correctIndices || []
+                    );
+
+                    return (
+                      <div className="mt-4 space-y-2.5">
+                        <p className="text-[11px] font-semibold text-[#2563eb]">
+                          정답 {requiredCount}개를 선택해 주세요 (현재{' '}
+                          {pickedList.length}/{requiredCount}개 선택 · 다시 누르면 해제)
+                        </p>
+
+                        {quiz.currentQuestion.options.map((optionText, idx) => {
+                          const isPicked = pickedList.includes(idx);
+                          const isCorrectOption = correctSet.has(idx);
+
+                          let btnStyle =
+                            'border-zinc-900 bg-white text-zinc-900 shadow-hard-sm hover:bg-[#eff6ff]';
+                          if (!answered && isPicked) {
+                            btnStyle =
+                              'border-[#2563eb] bg-[#eff6ff] text-zinc-900 ring-2 ring-[#2563eb]/30';
+                          } else if (answered) {
+                            if (isCorrectOption) {
+                              btnStyle =
+                                'border-zinc-900 bg-[#d9f99d] text-zinc-900';
+                            } else if (isPicked) {
+                              btnStyle =
+                                'border-zinc-900 bg-rose-100 text-rose-800';
+                            } else {
+                              btnStyle =
+                                'border-zinc-200 bg-zinc-50 text-zinc-400';
+                            }
+                          }
+
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              disabled={answered}
+                              onClick={() => quiz.toggleMultiChoiceOption(idx)}
+                              className={`flex w-full items-start gap-2.5 rounded-xl border-[1.5px] p-3 text-left text-[13px] font-medium leading-relaxed transition-all active:translate-y-0.5 ${btnStyle}`}
+                            >
+                              <span
+                                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border-[1.5px] text-[10px] font-bold ${
+                                  isPicked
+                                    ? 'border-[#2563eb] bg-[#2563eb] text-white'
+                                    : 'border-zinc-400 bg-white text-transparent'
+                                }`}
+                              >
+                                ✓
+                              </span>
+                              <span className="shrink-0 font-bold text-[#2563eb]">
+                                {CIRCLE_NUMBERS[idx] || `${idx + 1}.`}
+                              </span>
+                              <span className="flex-1">{optionText}</span>
+                            </button>
+                          );
+                        })}
+
+                        {!answered && (
+                          <button
+                            type="button"
+                            disabled={pickedList.length !== requiredCount}
+                            onClick={() => quiz.submitCurrentAnswer(pickedList)}
+                            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-zinc-900 bg-[#2563eb] px-4 py-3 text-sm font-bold text-white shadow-hard-sm transition disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:shadow-none"
+                          >
+                            <Send className="h-4 w-4" />
+                            <span>
+                              {pickedList.length === requiredCount
+                                ? `선택한 ${requiredCount}개 정답 확인하기`
+                                : `정답 ${requiredCount}개를 선택해 주세요 (${pickedList.length}/${requiredCount})`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                 {/* 단답형 및 짧은 서술형 */}
                 {quiz.currentQuestion.type === 'short_answer' && (
                   <form
@@ -518,25 +665,22 @@ export default function QuizCorner({
             </div>
           )}
 
-        {/* PHASE 5: 최종 결과 화면 (제작자·점수 박스 중앙 세로 정렬 수정 완료) */}
+        {/* PHASE 5: 최종 결과 화면 */}
         {quiz.phase === 'result' &&
           quiz.selectedTopic &&
           quiz.resultSummary && (
             <div className="animate-pop-in space-y-4">
               <div className="rounded-2xl border-[1.5px] border-zinc-900 bg-[#fef08a] px-5 py-6 text-center shadow-hard">
-                {/* 1줄: 등급 배지 */}
                 <div className="flex justify-center">
                   <span className="inline-block rounded-full border-[1.5px] border-zinc-900 bg-white px-3.5 py-1 text-[11px] font-bold text-zinc-900">
                     {quiz.resultSummary.badgeLabel}
                   </span>
                 </div>
 
-                {/* 2줄: 퀴즈 주제명 */}
                 <h2 className="mt-3 text-xl font-black tracking-tight text-zinc-900">
                   {quiz.selectedTopic.title}
                 </h2>
 
-                {/* 3줄: 제작자 (독립 줄 중앙 정렬) */}
                 <div className="mt-2 flex items-center justify-center">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-900/20 bg-white/75 px-3 py-1 text-xs font-semibold text-zinc-800">
                     <User className="h-3.5 w-3.5 text-[#2563eb]" />
@@ -544,7 +688,6 @@ export default function QuizCorner({
                   </span>
                 </div>
 
-                {/* 4줄: 채점 결과 박스 (독립 줄 중앙 정렬) */}
                 <div className="my-5 flex justify-center">
                   <div className="inline-flex items-center gap-2 rounded-2xl border-[1.5px] border-zinc-900 bg-white px-6 py-3.5 shadow-hard-sm">
                     <div className="flex items-baseline gap-1">
@@ -562,7 +705,6 @@ export default function QuizCorner({
                   </div>
                 </div>
 
-                {/* 5줄: 피드백 코멘트 */}
                 <p className="text-[15px] font-bold tracking-tight text-zinc-900">
                   {quiz.resultSummary.headline}
                 </p>
