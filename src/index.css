@@ -35,23 +35,28 @@
 }
 
 .bg-notebook-grid {
-  background-color: #fffefb;
+  background-color: #fdfcf8;
   background-image:
-    linear-gradient(to right, rgba(24, 24, 27, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 24, 27, 0.055) 1px, transparent 1px);
+    linear-gradient(to right, rgba(130, 120, 100, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130, 120, 100, 0.12) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
+/* 기존 '나만의 학습법 찾기' 바깥 큰 노트 프레임과 동일한 가벼운 그림자 */
+.shadow-notebook-frame {
+  box-shadow:
+    5px 5px 0px rgba(24, 24, 27, 0.08),
+    0 10px 24px rgba(24, 24, 27, 0.05);
+}
+
+/* 내부 메인 흰 카드용 하드 그림자 (학습법 찾기 입력 카드와 동일) */
 .shadow-hard {
   box-shadow: 4px 4px 0px #18181b;
 }
 
+/* 배지·보조 카드용 얇은 하드 그림자 */
 .shadow-hard-sm {
   box-shadow: 2px 2px 0px #18181b;
-}
-
-.shadow-hard-blue {
-  box-shadow: 4px 4px 0px #2563eb;
 }
 
 @keyframes popIn {
