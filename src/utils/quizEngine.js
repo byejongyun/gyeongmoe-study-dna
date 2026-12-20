@@ -21,7 +21,8 @@ export function normalizeAnswerText(value) {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, '')
-    .replace(/[.,!?'"`~()[\]{}·\-_/]/g, '');
+    .replace(/[,!?'"`~()[\]{}·\-_/]/g, '')
+    .replace(/\.+$/g, '');
 }
 
 /**

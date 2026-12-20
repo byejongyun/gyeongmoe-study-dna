@@ -225,7 +225,7 @@ export default function BoothHub({
               <span>
                 {progress.quizCompleted
                   ? '다른 퀴즈 랜덤으로 뽑아보기'
-                  : '9개 주제 보드에서 랜덤 뽑기'}
+                  : `${totalQuizCount}개 주제 보드에서 랜덤 뽑기`}
               </span>
               <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-zinc-900 bg-[#fef08a] transition-transform group-hover:translate-x-0.5">
                 <ArrowRight className="h-4 w-4" />

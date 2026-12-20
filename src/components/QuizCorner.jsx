@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Send,
   Layers,
+  FileText,
 } from 'lucide-react';
 import { useQuizSession } from '../hooks/useQuizSession';
 import {
@@ -59,7 +60,7 @@ export default function QuizCorner({
           </span>
         </div>
 
-        {/* PHASE 1 & 2: 9개 주제 보드 & 감속 랜덤 추첨 */}
+        {/* PHASE 1 & 2: 8개 주제 보드 (2x4) & 감속 랜덤 추첨 */}
         {(quiz.phase === 'board' || quiz.phase === 'rolling') && (
           <div className="animate-pop-in">
             <div className="mb-4 text-center">
@@ -72,14 +73,14 @@ export default function QuizCorner({
                 </span>
               </h1>
               <p className="mt-1.5 text-xs font-normal leading-relaxed text-zinc-600">
-                교탐실 동아리원 9명의 모의수업 주제 중
+                교탐실 동아리원 {quiz.allTopics.length}명의 모의수업 주제 중
                 <br />
                 현재 공개된 주제가 랜덤으로 배정됩니다!
               </p>
             </div>
 
-            {/* 9개 주제 카드 보드 */}
-            <div className="mb-5 grid grid-cols-3 gap-2">
+            {/* 8개 주제 카드 보드 (2x4 대칭 그리드) */}
+            <div className="mb-5 grid grid-cols-2 gap-2.5">
               {quiz.allTopics.map((topic, index) => {
                 const isHighlighted = quiz.highlightedSlotIndex === index;
                 const isCompleted = completedSet.has(topic.id);
@@ -93,17 +94,17 @@ export default function QuizCorner({
                 }
                 if (isHighlighted) {
                   cardStyle =
-                    'z-10 scale-[1.06] border-zinc-900 bg-[#fef08a] text-zinc-900 ring-2 ring-[#2563eb] shadow-hard';
+                    'z-10 scale-[1.04] border-zinc-900 bg-[#fef08a] text-zinc-900 ring-2 ring-[#2563eb] shadow-hard';
                 }
 
                 return (
                   <div
                     key={topic.id}
-                    className={`relative flex min-h-[104px] flex-col justify-between rounded-xl border-2 p-2.5 transition-all duration-100 ${cardStyle}`}
+                    className={`relative flex min-h-[96px] flex-col justify-between rounded-xl border-2 p-3 transition-all duration-100 ${cardStyle}`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`text-[10px] font-bold ${
+                        className={`text-[11px] font-bold ${
                           isActive || isHighlighted
                             ? 'text-[#2563eb]'
                             : 'text-zinc-400'
@@ -113,27 +114,27 @@ export default function QuizCorner({
                       </span>
                       {isActive ? (
                         isCompleted ? (
-                          <span className="rounded-full border border-zinc-900 bg-[#d9f99d] px-1.5 py-0.5 text-[9px] font-bold leading-none text-zinc-900">
+                          <span className="rounded-full border border-zinc-900 bg-[#d9f99d] px-1.5 py-0.5 text-[10px] font-bold leading-none text-zinc-900">
                             완료
                           </span>
                         ) : (
-                          <span className="rounded-full border border-zinc-900 bg-[#eff6ff] px-1.5 py-0.5 text-[9px] font-bold leading-none text-[#2563eb]">
+                          <span className="rounded-full border border-zinc-900 bg-[#eff6ff] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#2563eb]">
                             OPEN
                           </span>
                         )
                       ) : (
-                        <Lock className="h-3 w-3 text-zinc-400" />
+                        <Lock className="h-3.5 w-3.5 text-zinc-400" />
                       )}
                     </div>
 
-                    <div className="my-1">
-                      <p className="line-clamp-2 text-[11px] font-bold leading-snug tracking-tight">
+                    <div className="my-1.5">
+                      <p className="line-clamp-2 text-xs font-bold leading-snug tracking-tight">
                         {isActive ? topic.shortTitle : '주제 공개 예정'}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1 border-t border-dashed border-current/20 pt-1 text-[10px] font-medium">
-                      <User className="h-2.5 w-2.5 shrink-0" />
+                    <div className="flex items-center gap-1 border-t border-dashed border-current/20 pt-1.5 text-[11px] font-medium">
+                      <User className="h-3 w-3 shrink-0" />
                       <span className="truncate">
                         {isActive ? `제작 ${topic.creator}` : '준비 중'}
                       </span>
@@ -172,7 +173,7 @@ export default function QuizCorner({
           </div>
         )}
 
-        {/* PHASE 3: 추첨 확정 전환 카드 */}
+        {/* PHASE 3: 추첨 확정 전환 카드 + 실물 최종 결과물 사전 확인 안내 */}
         {quiz.phase === 'reveal' && quiz.selectedTopic && (
           <div className="animate-pop-in py-2">
             <div className="relative rounded-2xl border-2 border-zinc-900 bg-white p-5 text-center shadow-hard">
@@ -197,9 +198,35 @@ export default function QuizCorner({
                 <span>제작자: {quiz.selectedTopic.creator}</span>
               </div>
 
-              <p className="mt-4 rounded-xl border border-zinc-200 bg-[#fffefb] p-3 text-xs font-normal leading-relaxed text-zinc-600">
+              <p className="mt-3.5 rounded-xl border border-zinc-200 bg-[#fffefb] p-3 text-xs font-normal leading-relaxed text-zinc-600">
                 {quiz.selectedTopic.summary}
               </p>
+
+              {/* 실물 최종 결과물 사전 열람 안내 박스 */}
+              <div className="mt-4 rounded-2xl border-2 border-zinc-900 bg-[#fef9c3] p-3.5 text-left shadow-hard-sm">
+                <div className="flex items-start gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-zinc-900 bg-white">
+                    <FileText className="h-4 w-4 text-[#2563eb]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-zinc-900">
+                      퀴즈 풀기 전 잠깐! 최종 결과물을 먼저 보고 와 주세요
+                    </p>
+                    <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-700">
+                      이 퀴즈는 부스에 전시된{' '}
+                      <strong className="font-bold text-[#2563eb]">
+                        {quiz.selectedTopic.creator} 동아리원의 최종 결과물
+                      </strong>
+                      을 보고 풀 수 있도록 제작되었어요. 먼저 부스 테이블의 실물
+                      자료에서{' '}
+                      <strong className="font-bold text-zinc-900">
+                        {quiz.selectedTopic.creator}
+                      </strong>{' '}
+                      결과물을 살펴본 뒤 퀴즈를 시작해 주세요!
+                    </p>
+                  </div>
+                </div>
+              </div>
 
               <div className="mt-5 space-y-2.5">
                 <button
@@ -207,7 +234,7 @@ export default function QuizCorner({
                   onClick={quiz.beginQuizPlay}
                   className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-zinc-900 bg-[#2563eb] px-5 py-3.5 text-sm font-bold text-white shadow-hard-sm transition active:translate-y-0.5 active:shadow-none"
                 >
-                  <span>퀴즈 풀이 시작하기</span>
+                  <span>최종 결과물 확인 완료 · 퀴즈 시작하기</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <button
